@@ -47,6 +47,44 @@ def getDepartmentsFromDB():
         if 'c' in locals(): c.close()
         if 'conn' in locals(): conn.close()
 
+
+    #Получает список участков, на которые пользователь не подписан
+def get_not_subscribed_districts(chat_id):
+    try:
+        conn = mysql.connector.connect(**DB_CONFIG)
+        cursor = conn.cursor(dictionary=True)
+        
+        # Получаем ID пользователя
+        cursor.execute("SELECT id FROM workers WHERE chat_id = %s", (chat_id,))
+        worker = cursor.fetchone()
+        if not worker:
+            return []
+        
+        worker_id = worker['id']
+        
+        #Получаем все участки, на которые пользователь НЕ подписан
+        query = """
+        SELECT d.id, d.name 
+        FROM district d
+        WHERE d.id NOT IN (
+            SELECT district_id 
+            FROM workers_districts 
+            WHERE worker_id = %s
+        )
+        ORDER BY d.name
+        """
+        cursor.execute(query, (worker_id,))
+        return cursor.fetchall()
+        
+    except Error as e:
+        print(f"Ошибка при получении неподписанных участков: {e}")
+        return []
+    finally:
+        if 'cursor' in locals():
+            cursor.close()
+        if 'conn' in locals() and conn.is_connected():
+            conn.close()
+
 #Функция для получения участков в зависимости от выбранного цеха из БД
 def getDistrictsFromDB(departmentID=None, chat_id=None):
     try:
@@ -82,7 +120,9 @@ def getDistrictsFromDB(departmentID=None, chat_id=None):
             conn.close()
 
 #Получаем данные о пользователе по айди чата с ним
-def getUserData(chat_id):
+
+#Для проверки есть ли уже пользователь в БД
+def isUserExist(chat_id):
     try:
         conn = mysql.connector.connect(**DB_CONFIG)
         c = conn.cursor()
@@ -94,6 +134,8 @@ def getUserData(chat_id):
     finally: 
         c.close()
         conn.close()
+
+#Получить всю информацию о пользователе 
 def getUserInfo(chat_id):
     try:
         conn = mysql.connector.connect(**DB_CONFIG)
@@ -222,6 +264,20 @@ def saveUserDataToDB(user_data, chat_id):
             c.close()
             conn.close()
 
+def subscribeNewDistricts(chat_id, districtId):
+    try: 
+        conn = mysql.connector.connect(**DB_CONFIG)
+        c = conn.cursor()
+        c.execute("SELECT id FROM workers WHERE chat_id = %s", (chat_id,))
+        worker = c.fetchone()
+        c.execute("INSERT INTO workers_districts (worker_id, district_id) VALUES (%s,%s)", (worker[0],districtId))
+        conn.commit()
+        return True
+    except Error as e:
+        print(f'ошибка {e}')
+    finally:
+        c.close()
+        conn.close()
 
 def change_name_DB(newName,chat_id):
     try: 

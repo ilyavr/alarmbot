@@ -8,6 +8,7 @@ from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, ReplyKeybo
 from MailPoller import MailPoller
 from database_operations import *
 import threading
+from bot_token import SECRET_PASSWORD
 bot = telebot.TeleBot(API_TOKEN)
 poller = MailPoller(bot)
 mail_thread = threading.Thread(target=poller.run, daemon=True)
@@ -34,7 +35,7 @@ def ask_password(call):
 
 def process_password(message):
     chat_id = message.chat.id
-    getUser = getUserData(chat_id)
+    getUser = isUserExist(chat_id)
     if getUser != [] and len(getUser) > 0:
         bot.send_message(chat_id, 'Вы уже зарегестрированы')
 
@@ -188,9 +189,9 @@ def send_data(message):
 def send_data(message):
     data = getUserInfo(message.chat.id)
     response = (
-        f'ФИО: {data['name']}\n'
-        f'Должность: {data['job_title']}\n'
-        f'Подписки: {data['district_names']}\n'
+        f"ФИО: {data['name']}\n"
+        f"Должность: {data['job_title']}\n"
+        f"Подписки: {data['district_names']}\n"
     )
     markup = InlineKeyboardMarkup(row_width=1)
     markup.add(InlineKeyboardButton('Редактировать подписки',callback_data='change_1'),
@@ -247,8 +248,29 @@ def handle_change_districts(call):
             callback_data="del_back"  
         ))
         bot.send_message(chat_id,'Выберите участок для удаления',reply_markup=markup)
+    elif user_choice == "add":
+        print(get_not_subscribed_districts(chat_id))
+        userNotSubscribed = get_not_subscribed_districts(chat_id)
+        markup = InlineKeyboardMarkup(row_width = 1 )
+        for uns in userNotSubscribed:
+            markup.add(InlineKeyboardButton(
+                uns['name'],
+                callback_data = f"add_{uns['id']}"
+            ))
+        markup.add(InlineKeyboardButton('Назад',
+                        callback_data="add_back"))
+        bot.send_message(chat_id,"Выберите участок для добавления",reply_markup = markup)
     elif user_choice=='back':
         send_data(call.message)
+@bot.callback_query_handler(func=lambda call :call.data.startswith('add_'))
+def sub(call):
+    chat_id = call.message.chat.id
+    subDistrict = call.data.split('_')[1]
+    print(subDistrict)
+    success = subscribeNewDistricts(chat_id,subDistrict)
+    if success:
+        get_not_subscribed_districts(chat_id)
+
 
 @bot.callback_query_handler(func=lambda call: call.data.startswith('del_'))
 def unsub(call):

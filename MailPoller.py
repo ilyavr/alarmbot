@@ -75,7 +75,7 @@ class MailPoller:
                     print(f"Уведомление отправлено пользователю {sub['chat_id']}")
                 except Exception as e:
                     print(f"Ошибка при отправке сообщения пользователю {sub['chat_id']}: {e}")
-        except Error as e:
+        except Exception as e:
             print(f"Ошибка при отправке уведомлений: {e}")
         finally:
             if 'cursor' in locals():
